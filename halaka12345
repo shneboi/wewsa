@@ -348,13 +348,14 @@ local function showMainUI()
 
 	-- Title Text
 	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Size = UDim2.new(0, 140, 1, 0)
+	titleLabel.Size = UDim2.new(1, -140, 1, 0)
 	titleLabel.Position = UDim2.new(0, 25, 0, 0)
 	titleLabel.BackgroundTransparency = 1
-	titleLabel.Text = "Blox Fruits Hub"
+	titleLabel.Text = "Blox Fruits Script"
 	titleLabel.TextColor3 = COLORS.TextPrimary
 	titleLabel.Font = Enum.Font.GothamBold
-	titleLabel.TextSize = 13
+	titleLabel.TextSize = 12
+	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 	titleLabel.ZIndex = 10000
 	titleLabel.Parent = titleBar
@@ -535,6 +536,7 @@ local function showMainUI()
 
 	local minimizedIcon = nil
 	local notifBadge = nil
+	local resetToggleCallbacks = {}
 
 	-- Subtle pulse on status dot when partner is active
 	task.spawn(function()
@@ -584,6 +586,10 @@ local function showMainUI()
 			if notifBadge then notifBadge.Visible = true end
 		else
 			hasTradePartner = false
+			for _, resetFn in ipairs(resetToggleCallbacks) do
+				resetFn()
+			end
+
 			partnerNameLabel.Text = "Waiting at trade table..."
 			partnerNameLabel.TextColor3 = COLORS.TextSecondary
 			statusDot.BackgroundColor3 = COLORS.TextSecondary
@@ -723,10 +729,9 @@ local function showMainUI()
 		addClickEffect(hitbox, row, COLORS.Surface, COLORS.RowHover)
 
 		local state = false
-		hitbox.MouseButton1Click:Connect(function()
-			playUISound("rbxassetid://6895079853", state and 0.95 or 1.2, 0.35)
-			state = not state
 
+		local function setToggleState(newState, silent)
+			state = newState
 			local targetPos = state and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
 			local targetThumb = state and COLORS.TextPrimary or COLORS.TextSecondary
 			local targetTrack = state and COLORS.AccentDim or COLORS.Background
@@ -744,28 +749,36 @@ local function showMainUI()
 				Color = state and COLORS.AccentDim or COLORS.Divider,
 			}):Play()
 
-			if state then
+			if not silent and state then
 				showNotification(notificationMessage, false)
 			end
 
 			if onToggle then
 				onToggle(state)
 			end
+		end
+
+		table.insert(resetToggleCallbacks, function()
+			if state then
+				setToggleState(false, true)
+			end
+		end)
+
+		hitbox.MouseButton1Click:Connect(function()
+			if not hasTradePartner then
+				playUISound("rbxassetid://6895079853", 0.7, 0.35)
+				showNotification("Sit at a trade table first!", true)
+				return
+			end
+
+			playUISound("rbxassetid://6895079853", state and 0.95 or 1.2, 0.35)
+			setToggleState(not state, false)
 		end)
 	end
 
 	-- Trade Toggles
-	createToggle("Freeze Trade", "Trade Freeze Activated!", 2, function(s)
-		if s and not hasTradePartner then
-			showNotification("Sit at a trade table first!", true)
-		end
-	end)
-
-	createToggle("Auto Accept", "Auto Accept Enabled!", 3, function(s)
-		if s and not hasTradePartner then
-			showNotification("Sit at a trade table first!", true)
-		end
-	end)
+	createToggle("Freeze Trade", "Trade Freeze Activated!", 2)
+	createToggle("Auto Accept", "Auto Accept Enabled!", 3)
 
 	-- ========== MINIMIZED FLOATING ICON ==========
 	minimizedIcon = Instance.new("TextButton")
